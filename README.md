@@ -5,7 +5,11 @@ A GRUB Bootloader Theme Inspired by Cyberpunk 2077 Video Game.
 
 ## Install
 
-Download from [GNOME-LOOK.ORG](https://www.gnome-look.org/p/1429443/)
+Download:
+
+```shell
+wget https://github.com/nerun/Cyberpunk-GRUB-Theme/archive/refs/heads/main.zip
+```
 
 Extract and Run with
 
@@ -13,4 +17,4 @@ Extract and Run with
 sudo ./install.sh
 ```
 
-NOTE: Tested and best viewed on the resoultion 1920x1080
+NOTE: Tested and best viewed on the resoultion 1920x1080.
