@@ -43,7 +43,7 @@ has_command () {
 trap 'prompt -e "\n [ Error! ] -> Installation failed at line ${LINENO}"' ERR
 
 # Welcome message
-prompt -s "\n\t************************\n\t*  ${THEME_NAME} - Grub2 Theme  *\n\t************************"
+prompt -s "\n\t***************************\n\t* ${THEME_NAME} - Grub2 Theme *\n\t***************************"
 
 prompt -w "\nChecking for root access...\n"
 

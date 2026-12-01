@@ -43,7 +43,7 @@ has_command () {
 trap 'prompt -e "\n [ Error! ] -> Uninstallation failed at line ${LINENO}"' ERR
 
 # Welcome message
-prompt -s "\n\t**********************************\n\t*  ${THEME_NAME} - Grub2 Theme Uninstaller  *\n\t**********************************"
+prompt -s "\n\t***************************************\n\t* ${THEME_NAME} - Grub2 Theme Uninstaller *\n\t***************************************"
 
 prompt -w "\nChecking for root access...\n"
 
