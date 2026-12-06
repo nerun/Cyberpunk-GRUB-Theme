@@ -7,6 +7,8 @@ set -euo pipefail
 THEME_DIR="/usr/share/grub/themes"
 THEME_NAME="Cyberpunk"
 GRUB_DEFAULT_FILE="/etc/default/grub"
+GRUB_BACKUP_FILE="${GRUB_DEFAULT_FILE}.bak"        # original settings, saved before the first change
+GRUB_SHA256_FILE="${GRUB_DEFAULT_FILE}.sha256"     # checksum of the file as modified by this installer
 
 # Graphics settings: without them GRUB may pick a low resolution on its own,
 # which makes the theme look zoomed in and cuts the footer text
@@ -42,6 +44,16 @@ prompt () {
 # Check command availability
 has_command () {
     command -v "$1" > /dev/null 2>&1
+}
+
+# SHA-256 checksum (first field only) of a file
+file_sha256 () {
+    sha256sum -- "$1" | cut -d' ' -f1
+}
+
+# Checksum stored in the checksum file (first field of the first line)
+stored_sha256 () {
+    awk 'NR == 1 { print $1; exit }' "$1"
 }
 
 # Make sure the GRUB defaults file ends with a newline, so appended lines do
@@ -111,6 +123,12 @@ if [[ ! -f "${GRUB_DEFAULT_FILE}" ]]; then
     exit 1
 fi
 
+# The checksum is what lets the uninstaller know the file was not edited since
+if ! has_command sha256sum; then
+    prompt -e "\n [ Error! ] -> sha256sum not found (it is part of coreutils)"
+    exit 1
+fi
+
 # Replace any previous installation of the theme
 prompt -i "\nChecking for the existence of themes directory...\n"
 rm -rf -- "${THEME_DIR:?}/${THEME_NAME:?}"
@@ -123,11 +141,17 @@ cp -a -- "${SCRIPT_DIR}/${THEME_NAME}/." "${THEME_DIR}/${THEME_NAME}/"
 # Set theme
 prompt -i "\nSetting ${THEME_NAME} as default...\n"
 
-# Backup grub config only once, so the original settings are preserved
-if [[ -e "${GRUB_DEFAULT_FILE}.bak" ]]; then
-    prompt -i "Keeping existing backup ${GRUB_DEFAULT_FILE}.bak"
+# Back up the original grub config. An existing backup is never overwritten, so
+# reinstalling cannot replace the original settings with a modified file.
+if [[ -e "${GRUB_BACKUP_FILE}" ]]; then
+    if [[ -f "${GRUB_SHA256_FILE}" && "$(stored_sha256 "${GRUB_SHA256_FILE}")" == "$(file_sha256 "${GRUB_DEFAULT_FILE}")" ]]; then
+        prompt -i "${GRUB_DEFAULT_FILE} was modified by a previous install; keeping backup ${GRUB_BACKUP_FILE}"
+    else
+        prompt -i "Keeping existing backup ${GRUB_BACKUP_FILE}"
+    fi
 else
-    cp -a -- "${GRUB_DEFAULT_FILE}" "${GRUB_DEFAULT_FILE}.bak"
+    cp -a -- "${GRUB_DEFAULT_FILE}" "${GRUB_BACKUP_FILE}"
+    prompt -i "Original settings saved to ${GRUB_BACKUP_FILE}"
 fi
 
 # Remove active GRUB_THEME lines only; commented ones are kept
@@ -140,6 +164,11 @@ set_grub_option "GRUB_GFXPAYLOAD_LINUX" "${GRUB_GFXPAYLOAD_VALUE}" "GRUB_GFXMODE
 
 ensure_final_newline
 echo "GRUB_THEME=\"${THEME_DIR}/${THEME_NAME}/theme.txt\"" >> "${GRUB_DEFAULT_FILE}"
+
+# Record the checksum of the modified file; the uninstaller restores the backup
+# only if the file still matches it
+sha256sum -- "${GRUB_DEFAULT_FILE}" > "${GRUB_SHA256_FILE}"
+chmod 644 -- "${GRUB_SHA256_FILE}"
 
 # Update grub config
 prompt -i "\nUpdating grub config...\n"
