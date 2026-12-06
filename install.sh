@@ -8,6 +8,11 @@ THEME_DIR="/usr/share/grub/themes"
 THEME_NAME="Cyberpunk"
 GRUB_DEFAULT_FILE="/etc/default/grub"
 
+# Graphics settings: without them GRUB may pick a low resolution on its own,
+# which makes the theme look zoomed in and cuts the footer text
+GRUB_GFXMODE_VALUE="1920x1080,auto"
+GRUB_GFXPAYLOAD_VALUE="keep"
+
 # Absolute directory of this script, so it works from any working directory
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -37,6 +42,44 @@ prompt () {
 # Check command availability
 has_command () {
     command -v "$1" > /dev/null 2>&1
+}
+
+# Make sure the GRUB defaults file ends with a newline, so appended lines do
+# not get joined to the last one
+ensure_final_newline () {
+    if [[ -s "${GRUB_DEFAULT_FILE}" && -n "$(tail -c 1 "${GRUB_DEFAULT_FILE}")" ]]; then
+        echo >> "${GRUB_DEFAULT_FILE}"
+    fi
+}
+
+# Set a GRUB option in the defaults file: set_grub_option NAME VALUE [ANCHOR]
+#   1. An active (uncommented) line already exists: keep the user's value.
+#   2. Only a commented line exists: add the active line right below it, in the
+#      same section, and keep the comment untouched.
+#   3. Neither exists: add the line below the ANCHOR option (active or
+#      commented) when given, or at the end of the file.
+set_grub_option () {
+    local name="$1" value="$2" anchor="${3:-}"
+    local line="${name}=${value}" current n
+
+    current="$(grep -E "^[[:space:]]*(export[[:space:]]+)?${name}=" "${GRUB_DEFAULT_FILE}" | tail -n 1 || true)"
+    if [[ -n "${current}" ]]; then
+        prompt -i "Keeping existing setting: ${current}"
+        return 0
+    fi
+
+    n="$(grep -nE "^[[:space:]]*#[[:space:]]*${name}=" "${GRUB_DEFAULT_FILE}" | tail -n 1 | cut -d: -f1 || true)"
+    if [[ -z "${n}" && -n "${anchor}" ]]; then
+        n="$(grep -nE "^[[:space:]]*#?[[:space:]]*(export[[:space:]]+)?${anchor}=" "${GRUB_DEFAULT_FILE}" | tail -n 1 | cut -d: -f1 || true)"
+    fi
+
+    if [[ -n "${n}" ]]; then
+        sed -i "${n}a ${line}" "${GRUB_DEFAULT_FILE}"
+    else
+        ensure_final_newline
+        echo "${line}" >> "${GRUB_DEFAULT_FILE}"
+    fi
+    prompt -i "Added ${line}"
 }
 
 # Report any command that fails unexpectedly (set -e stops the script)
@@ -90,10 +133,12 @@ fi
 # Remove active GRUB_THEME lines only; commented ones are kept
 sed -i -E '/^[[:space:]]*(export[[:space:]]+)?GRUB_THEME=/d' "${GRUB_DEFAULT_FILE}"
 
-# Avoid joining the new line to the last one when the file lacks a final newline
-if [[ -s "${GRUB_DEFAULT_FILE}" && -n "$(tail -c 1 "${GRUB_DEFAULT_FILE}")" ]]; then
-    echo >> "${GRUB_DEFAULT_FILE}"
-fi
+# Graphics resolution and payload (existing settings are respected)
+prompt -i "\nChecking graphics settings...\n"
+set_grub_option "GRUB_GFXMODE" "${GRUB_GFXMODE_VALUE}"
+set_grub_option "GRUB_GFXPAYLOAD_LINUX" "${GRUB_GFXPAYLOAD_VALUE}" "GRUB_GFXMODE"
+
+ensure_final_newline
 echo "GRUB_THEME=\"${THEME_DIR}/${THEME_NAME}/theme.txt\"" >> "${GRUB_DEFAULT_FILE}"
 
 # Update grub config
