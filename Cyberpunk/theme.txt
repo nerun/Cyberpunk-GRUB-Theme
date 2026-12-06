@@ -19,7 +19,7 @@ terminal-border: "0"
   top = 28%
   width = 45%
   height = 50%
-  item_font = "Blender Pro Regular 16"
+  item_font = "Blender Pro Regular 20"
   item_color = "#ffff00"
   selected_item_color = "#000000"
   icon_width = 32
